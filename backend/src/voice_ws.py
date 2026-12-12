@@ -436,10 +436,11 @@ async def activate_handler(request):
     account_id = accounts.ensure_account(code, label=str(payload.get('label', ''))[:40])
     print(f'/activate ok account={account_id}', flush=True)
     # Keys stay server-side: the page only ever learns which account it is.
+    bound_voice = accounts.account_voice(account_id)
     return web.json_response({
         'accountId': account_id,
         'accessKey': config.access_key,
-        'voice': str(preset.get('voice', ''))[:200],
+        'voice': (bound_voice or str(preset.get('voice', '')))[:200],
         'model': str(preset.get('model', 'speech-2.8-turbo'))[:40],
         'engine': 'minimax' if preset.get('engine') == 'minimax' else 'fast',
         'keysManaged': True,

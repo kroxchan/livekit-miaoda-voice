@@ -11,6 +11,7 @@ import os
 import re
 import secrets
 import time
+import unicodedata
 
 import accounts
 import av
@@ -390,6 +391,20 @@ def valid_activation_codes():
     return codes
 
 
+def normalize_code(raw):
+    """Make a pasted activation code comparable: full-width → ASCII, no invisible chars."""
+    text = str(raw or '')
+    # NFKC folds full-width punctuation (-, spaces, parens) to ASCII
+    text = unicodedata.normalize('NFKC', text)
+    # strip zero-width and other invisible characters people paste along with codes
+    text = ''.join(ch for ch in text
+                   if ch not in '\u200b\u200c\u200d\u2060\ufeff\u00ad')
+    # drop quotes and any whitespace
+    text = text.strip().strip('"\'“”‘’')
+    text = ''.join(text.split())
+    return text.upper()
+
+
 async def activate_handler(request):
     """Exchange an activation code for a preconfigured credential bundle.
 
@@ -404,8 +419,13 @@ async def activate_handler(request):
         payload = await request.json()
     except Exception:  # noqa: BLE001
         return web.json_response({'error': 'invalid_request'}, status=400)
-    code = str(payload.get('code', '')).strip()
-    if not code or code not in codes:
+    raw_code = payload.get('code', '')
+    code = normalize_code(raw_code)
+    known = {normalize_code(entry) for entry in codes}
+    if not code or code not in known:
+        # 记录原始输入，方便排查「明明是对的却报 invalid_code」
+        print(f'/activate rejected raw={raw_code!r} clean={code!r} '
+              f'len={len(code)} hex={code.encode("utf-8", "replace").hex()[:80]}', flush=True)
         return web.json_response({'error': 'invalid_code'}, status=403)
     try:
         with open(preset_file, encoding='utf-8') as handle:

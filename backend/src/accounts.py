@@ -338,3 +338,19 @@ def metrics_summary(days=7, account=None):
         'ttsMs': {'p50': pct(tts, 50), 'p90': pct(tts, 90), 'n': len(tts)},
         'errors': errors,
     }
+
+def account_voice(account_id):
+    """Voice id bound to this account, or '' to fall back to the shared preset."""
+    info = _load_json(ACCOUNTS, {}).get(account_id, {})
+    return str(info.get('voice', ''))
+
+
+def set_account_voice(account_id, voice_id):
+    accounts = _load_json(ACCOUNTS, {})
+    entry = accounts.get(account_id)
+    if entry is None:
+        return False
+    entry['voice'] = str(voice_id or '')
+    accounts[account_id] = entry
+    _save_json(ACCOUNTS, accounts)
+    return True
